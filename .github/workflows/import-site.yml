@@ -1,0 +1,37 @@
+name: Import site files
+
+# One-time job: downloads the generated site bundle (code + images + film),
+# commits it to main, then starts the Pages deploy.
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/import-site.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify bundle
+        run: |
+          curl -fsSL "https://d2ol7oe51mr4n9.cloudfront.net/user_39kwq0AvN3z0SDmdhFE2wMSf2Zt/7674129b-dd8b-4fca-a388-f84e2a799688.zip" -o /tmp/site.zip
+          echo "3100cad0c554b6d4e61ddf30470e80f741956bf892123f04bf8a29a4d9623e53  /tmp/site.zip" | sha256sum -c -
+      - name: Unpack (workflow files are managed separately)
+        run: |
+          unzip -o -q /tmp/site.zip -x '.github/*' -d .
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && echo "Nothing new" || git commit -m "Add Navanagar site files"
+          git push
+      - name: Start Pages deploy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main
